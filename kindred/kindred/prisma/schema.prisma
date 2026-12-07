@@ -2,15 +2,14 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// SQLite keeps setup to one command. For Postgres: set provider = "postgresql",
-// point DATABASE_URL at your server, and run `npx prisma db push`.
+// MongoDB uses string CUIDs for IDs, stored in the native `_id` field.
 datasource db {
-  provider = "sqlite"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id           String        @id @default(cuid())
+  id           String        @id @default(cuid()) @map("_id")
   email        String        @unique
   name         String?
   passwordHash String?
@@ -32,6 +31,7 @@ model User {
   sendVia             String             @default("connected") // connected | smtp
   includeBookingLink  Boolean            @default(false)
   timezone            String?
+  testEmail           String? // where test sends go; defaults to the account email
   bookingSlug         String?            @unique
   deactivatedAt       DateTime? // set when the user deletes their account
   deletionScheduledAt DateTime? // hard-delete after the 30-day grace period
@@ -42,7 +42,7 @@ model User {
 
 // A single fact about the user: UNIVERSITY | MAJOR | HIGH_SCHOOL | HOMETOWN | NATIONALITY | INTEREST | COMPANY | ROLE | SKILL
 model ProfileFact {
-  id        String   @id @default(cuid())
+  id        String   @id @default(cuid()) @map("_id")
   userId    String
   type      String
   value     String
@@ -55,7 +55,7 @@ model ProfileFact {
 
 // Mock professional directory. List-like columns are JSON strings (SQLite has no arrays).
 model Person {
-  id            String     @id @default(cuid())
+  id            String     @id @default(cuid()) @map("_id")
   name          String
   role          String
   firm          String
@@ -67,7 +67,7 @@ model Person {
   nationality   String
   interests     String // JSON string[]
   pastCompanies String // JSON string[]
-  groups        String   @default("[]") // JSON string[]: alumni / civic / cultural / faith groups
+  isSample      Boolean  @default(false) // seeded sample founders: real emails are never sent to them
   email         String
   altEmail      String?
   linkedinUrl   String
@@ -75,12 +75,13 @@ model Person {
   experience    String // JSON {title, company, years}[]
   education     String // JSON {school, degree, years}[]
   outreach      Outreach[]
+  founders      Founder[]
 }
 
 // One row per (user, person): the draft + its place in the pipeline.
-// status: NEW | DRAFTED | SCHEDULED | SENT | FOLLOWUP_ACTIVE | BOOKED | COMPLETED | BOUNCED
+// status: NEW | DRAFTED | SCHEDULED | SENT (shown as "Test sent" in test mode) | FOLLOWUP_ACTIVE | REPLIED | BOOKED | COMPLETED | BOUNCED
 model Outreach {
-  id             String       @id @default(cuid())
+  id             String       @id @default(cuid()) @map("_id")
   userId         String
   personId       String
   status         String       @default("NEW")
@@ -99,6 +100,8 @@ model Outreach {
   bounceReason   String?
   retryAt        DateTime?
   sentVia        String? // smtp | google | microsoft
+  notes          String       @default("")
+  nextStep       String       @default("")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -110,13 +113,15 @@ model Outreach {
 }
 
 model MessageLog {
-  id         String   @id @default(cuid())
+  id         String   @id @default(cuid()) @map("_id")
   outreachId String
   kind       String // INITIAL | FOLLOWUP_1..3 | THANKS | PREVIEW
   subject    String
   body       String
   toEmail    String
   ok         Boolean
+  intendedTo String   @default("") // who the email was written for
+  redirected Boolean  @default(false) // true = safe test mode delivered it to the user instead
   error      String?
   createdAt  DateTime @default(now())
   outreach   Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
@@ -124,7 +129,7 @@ model MessageLog {
 
 // kind: INITIAL | FOLLOWUP_1 | FOLLOWUP_2 | FOLLOWUP_3 | THANKS | SIGNATURE
 model Template {
-  id      String @id @default(cuid())
+  id      String @id @default(cuid()) @map("_id")
   userId  String
   kind    String
   subject String @default("")
@@ -135,7 +140,7 @@ model Template {
 }
 
 model PastChat {
-  id          String   @id @default(cuid())
+  id          String   @id @default(cuid()) @map("_id")
   userId      String
   name        String
   firm        String?
@@ -149,7 +154,7 @@ model PastChat {
 
 // Indian startup database (curated seed; extend via CSV/API). `score` comes from src/lib/startupScore.ts
 model Startup {
-  id        String    @id @default(cuid())
+  id        String    @id @default(cuid()) @map("_id")
   name      String    @unique
   website   String
   domain    String // email domain, e.g. razorpay.com
@@ -160,20 +165,28 @@ model Startup {
   engLed    Boolean   @default(true) // founders are technical / product-engineering is core
   oneLiner  String
   score     Int       @default(0)
+  tags      String    @default("[]") // JSON string[]: curated topic tags used for matching
+  whyFit    String    @default("") // why this is a company worth working at
+  addedById String? // null = curated sample; otherwise the user who added it
   founders  Founder[]
 }
 
 // emailStatus: UNKNOWN | VERIFIED | RISKY (domain accepts all) | INVALID
 model Founder {
-  id              String  @id @default(cuid())
+  id              String  @id @default(cuid()) @map("_id")
   startupId       String
   name            String
   title           String  @default("Co-founder")
   email           String?
   emailStatus     String  @default("UNKNOWN")
   emailCandidates String  @default("[]") // JSON {email, status}[]
-  personId        String? // set once added to the outreach directory
+  personId        String? // contact record used by drafts / outreach / tracker
+  education       String  @default("[]") // JSON string[]; only what is publicly known, editable
+  pastCompanies   String  @default("[]") // JSON string[]
+  groups          String  @default("[]") // JSON string[]: opt-in affinity groups
+  bio             String  @default("")
   startup         Startup @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  person          Person? @relation(fields: [personId], references: [id], onDelete: SetNull)
 
   @@index([startupId])
 }
@@ -181,7 +194,7 @@ model Founder {
 // OAuth connection to a mailbox or calendar. Tokens are AES-256-GCM encrypted (src/lib/crypto.ts) and never exported.
 // kind: EMAIL | CALENDAR   provider: google | microsoft   status: ACTIVE | NEEDS_RECONNECT
 model ConnectedAccount {
-  id           String    @id @default(cuid())
+  id           String    @id @default(cuid()) @map("_id")
   userId       String
   kind         String
   provider     String
@@ -199,7 +212,7 @@ model ConnectedAccount {
 
 // Weekly hours when the user is open to chats. weekday 0=Sun..6=Sat, minutes since local midnight.
 model AvailabilitySlot {
-  id       String @id @default(cuid())
+  id       String @id @default(cuid()) @map("_id")
   userId   String
   weekday  Int
   startMin Int
@@ -211,7 +224,7 @@ model AvailabilitySlot {
 
 // status: PENDING | READY | FAILED | EXPIRED. The JSON file is built server-side and kept for 24h.
 model ExportJob {
-  id          String    @id @default(cuid())
+  id          String    @id @default(cuid()) @map("_id")
   userId      String
   status      String    @default("PENDING")
   data        String?

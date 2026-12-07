@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       if (await isPastChat(userId, id)) { results.push({ personId: id, ok: false, reason: "Already contacted" }); continue; }
       const existing = await prisma.outreach.findUnique({ where: { userId_personId: { userId, personId: id } } });
       if (existing && !["NEW", "DRAFTED"].includes(existing.status)) { results.push({ personId: id, ok: false, reason: "Already in progress" }); continue; }
-      const { subject, body } = await composeInitial(user, person, everyone);
+      const { subject, body } = await composeInitial(user, person);
       await prisma.outreach.upsert({
         where: { userId_personId: { userId, personId: id } },
         create: { userId, personId: id, subject, body, signature, toEmail: person.email, status: "DRAFTED" },

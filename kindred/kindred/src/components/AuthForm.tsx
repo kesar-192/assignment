@@ -15,14 +15,33 @@ export default function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError("");
-    if (up) {
-      const r = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
-      if (!r.ok) { setError((await r.json()).error); setBusy(false); return; }
+    try {
+      if (up) {
+        const response = await fetch("/api/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(f),
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setError(typeof payload.error === "string" ? payload.error : "Signup is temporarily unavailable. Please try again.");
+          return;
+        }
+      }
+
+      const res = await signIn("credentials", { email: f.email, password: f.password, redirect: false });
+      if (res?.error) {
+        setError("Email or password is incorrect.");
+        return;
+      }
+      router.push(up ? "/onboarding" : "/people");
+      router.refresh();
+    } catch {
+      setError(up ? "Signup is temporarily unavailable. Please try again." : "Sign-in is temporarily unavailable. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    const res = await signIn("credentials", { email: f.email, password: f.password, redirect: false });
-    if (res?.error) { setError("Email or password is incorrect."); setBusy(false); return; }
-    router.push(up ? "/onboarding" : "/people");
-    router.refresh();
   }
 
   return (

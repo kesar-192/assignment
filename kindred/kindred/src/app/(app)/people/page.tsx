@@ -1,37 +1,45 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import PersonDrawer from "@/components/PersonDrawer";
 import StatusChip from "@/components/StatusChip";
 import Tour from "@/components/Tour";
 
+interface Reason { type: string; text: string; points: number; genuine: boolean }
+interface Row { id: string; rank: number; name: string; role: string; firm: string; sector: string; stage: string; hq: string; fit: number; score: number; reasons: Reason[]; emailStatus: string; completed: boolean; status: string | null }
+
 const TOUR = {
-  intro: { title: "Welcome to People", body: "A two-minute tour of how Kindred ranks people for you, what the badges mean, and how drafts go out in daily batches." },
+  intro: { title: "Welcome to People", body: "This is your ranked list of founders. A quick tour of how the ranking works and how drafts are reviewed and test-sent." },
   steps: [
-    { target: "table", title: "Ranked by what you share", body: "Every shared tie (school, high school, hometown, interest, past company, and any groups you opted into) earns points. Rarer ties earn more, so a small high school outranks a huge university. Click any row to see every match." },
-    { target: "badge", title: "The top tie and +N", body: "The badge shows your strongest connection. +N counts the other ties you share. That same tie is what the AI mentions in your draft." },
-    { target: "status", title: "Statuses and people you've met", body: "Completed means you already met them (from Past chats). Kindred never drafts or sends to those people, even if you add them from Startups later." },
-    { title: "Drafts go out in daily batches", body: "Select people and choose Generate drafts, review them in Messages, then Schedule as daily batch. Kindred spreads sends across business days, capped by your daily limit in Account, instead of sending everything at once." },
+    { target: "table", title: "Ranked against your background", body: "Your résumé facts and your targets (sectors, cities, stages) are compared with each founder and their startup. Shared school, shared employer, interests, skills, location and stage all add points, out of 100." },
+    { target: "reason", title: "The reason, in plain words", body: "Each row says why that person is relevant to you. Click a row for the full profile and every point. Only real overlaps are used as the hook in the email we draft." },
+    { target: "status", title: "Tracker status", body: "Drafted, Test sent, Replied, Follow-up and the rest appear here and on the Pipeline page. People you already met (Past chats) are marked Closed and never drafted to." },
+    { title: "Safe test mode", body: "Generate drafts, edit them in Messages, then press the test-send button. In test mode the email goes only to your own address, never to a founder." },
   ],
 };
-
-interface Row { id: string; rank: number; name: string; role: string; firm: string; location: string; topLabel: string | null; extra: number; status: string | null; completed: boolean }
 
 export default function People() {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
-  const [total, setTotal] = useState(0);
   const [q, setQ] = useState("");
+  const [sector, setSector] = useState("");
+  const [stage, setStage] = useState("");
   const [limit, setLimit] = useState(25);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [mode, setMode] = useState("test");
 
   useEffect(() => {
-    const t = setTimeout(() => fetch(`/api/people?q=${encodeURIComponent(q)}`).then((r) => r.json()).then((d) => { setRows(d.people); setTotal(d.total); }), 200);
-    return () => clearTimeout(t);
-  }, [q]);
+    fetch("/api/people").then((r) => r.json()).then((d) => setRows(d.people ?? []));
+    fetch("/api/account").then((r) => r.json()).then((d) => setMode(d.user?.sendMode ?? "test"));
+    const o = new URLSearchParams(window.location.search).get("open");
+    if (o) setOpen(o);
+  }, []);
+
+  const sectors = useMemo(() => Array.from(new Set(rows.map((r) => r.sector))).sort(), [rows]);
+  const shown = rows.filter((r) => (!q || `${r.name} ${r.firm} ${r.role} ${r.sector}`.toLowerCase().includes(q.toLowerCase())) && (!sector || r.sector === sector) && (!stage || r.stage === stage));
 
   async function generate(ids: string[]) {
     setBusy(true); setErr("");
@@ -47,31 +55,37 @@ export default function People() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-4xl font-medium">People</h1><p className="muted mt-1">{total} ranked for you. Select contacts to draft emails.</p></div>
-        <div className="flex flex-wrap items-center gap-3"><Tour id="people" intro={TOUR.intro} steps={TOUR.steps} /><input data-tour="search" className="input max-w-xs" aria-label="Search people" placeholder="Search name, firm, city" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div><h1 className="text-4xl font-medium">People</h1><p className="muted mt-1">{rows.length} founders ranked for you. Select some to draft emails.</p></div>
+        <Tour id="people" intro={TOUR.intro} steps={TOUR.steps} />
       </div>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <input data-tour="search" className="input max-w-xs" aria-label="Search founders" placeholder="Search name, company, role" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Sector" className="input w-auto" value={sector} onChange={(e) => setSector(e.target.value)}><option value="">All sectors</option>{sectors.map((s) => <option key={s}>{s}</option>)}</select>
+        <select aria-label="Stage" className="input w-auto" value={stage} onChange={(e) => setStage(e.target.value)}><option value="">All stages</option>{["Seed", "Series A-B", "Series C+", "Public/Profitable"].map((s) => <option key={s}>{s}</option>)}</select>
+      </div>
+
       <div data-tour="table" className="card overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="border-b border-periwinkle-200 text-ink/60">
-            <tr><th className="w-10 p-3"><span className="sr-only">Select</span></th><th className="w-12 p-3">Rank</th><th className="p-3">Person</th><th className="p-3">Firm</th><th className="p-3">Location</th><th className="p-3">Connection</th><th data-tour="status" className="p-3">Status</th></tr>
+            <tr><th className="w-10 p-3"><span className="sr-only">Select</span></th><th className="w-12 p-3">Rank</th><th className="p-3">Founder</th><th className="p-3">Company</th><th className="w-20 p-3">Match</th><th className="p-3">Why relevant</th><th data-tour="status" className="p-3">Status</th></tr>
           </thead>
           <tbody>
-            {rows.slice(0, limit).map((p, idx) => (
-              <tr key={p.id} className="cursor-pointer border-b border-periwinkle-100 last:border-0 hover:bg-periwinkle-50" onClick={() => setOpen(p.id)}>
+            {shown.slice(0, limit).map((p, idx) => (
+              <tr key={p.id} className="cursor-pointer border-b border-periwinkle-100 align-top last:border-0 hover:bg-periwinkle-50" onClick={() => setOpen(p.id)}>
                 <td className="p-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${p.name}`} disabled={p.completed} checked={sel.has(p.id)} onChange={() => toggle(p.id)} /></td>
                 <td className="p-3 text-ink/50">{p.rank}</td>
                 <td className="p-3"><button className="text-left font-medium hover:text-royal" onClick={(e) => { e.stopPropagation(); setOpen(p.id); }}>{p.name}</button><span className="muted block">{p.role}</span></td>
-                <td className="p-3">{p.firm}</td>
-                <td className="p-3 text-ink/70">{p.location}</td>
-                <td className="p-3">{p.topLabel ? <><span data-tour={idx === 0 ? "badge" : undefined} className="chip">{p.topLabel}</span>{p.extra > 0 && <span className="ml-2 text-xs text-ink/50">+{p.extra}</span>}</> : <span className="muted">None</span>}</td>
-                <td className="p-3">{p.status && <StatusChip status={p.status} />}</td>
+                <td className="p-3">{p.firm}<span className="muted block">{p.sector} · {p.hq.split(",")[0]}</span></td>
+                <td className="p-3"><span className="chip">{p.score}</span></td>
+                <td data-tour={idx === 0 ? "reason" : undefined} className="max-w-sm p-3 text-ink/80">{p.reasons[0]?.text ?? "No overlap with your profile yet. Add skills, interests or targets."}{p.reasons.length > 1 && <span className="muted block">+{p.reasons.length - 1} more reason{p.reasons.length > 2 ? "s" : ""}</span>}</td>
+                <td className="p-3">{p.status ? <StatusChip status={p.status} mode={mode} /> : <span className="muted">–</span>}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="p-8 text-center text-ink/60">No one matches that search.</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="p-8 text-center text-ink/60">No one matches those filters.</td></tr>}
           </tbody>
         </table>
       </div>
-      {limit < rows.length && <button className="btn-ghost mx-auto mt-4 flex" onClick={() => setLimit(limit + 25)}>Show more</button>}
+      {limit < shown.length && <button className="btn-ghost mx-auto mt-4 flex" onClick={() => setLimit(limit + 25)}>Show more</button>}
 
       {sel.size > 0 && (
         <div className="fixed inset-x-0 bottom-6 z-30 mx-auto flex w-fit items-center gap-4 rounded-full bg-ink px-6 py-3 text-white shadow-2xl">
@@ -80,7 +94,7 @@ export default function People() {
         </div>
       )}
       {err && <p role="alert" className="mt-4 text-sm text-red-600">{err}</p>}
-      {open && <PersonDrawer id={open} onClose={() => setOpen(null)} onGenerate={(id) => generate([id])} />}
+      {open && <PersonDrawer id={open} mode={mode} onClose={() => setOpen(null)} onGenerate={(id) => generate([id])} />}
     </div>
   );
 }

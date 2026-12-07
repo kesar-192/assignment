@@ -70,6 +70,16 @@ export default function OutreachSettings({ acct, reload }: SectionProps) {
     <Section id="outreach" title="Outreach" intro="Where emails are sent from, when you're free to meet, and how many people you want to reach each week.">
       {banner && <p role={banner.bad ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-sm ${banner.bad ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{banner.text}</p>}
 
+      <Card title="Safe test mode">
+        <p className="text-sm text-ink/80">{u.sendMode === "test"
+          ? "Test mode is ON. Nothing is ever emailed to a founder: every send is delivered to your test address instead, labelled with who it was written for."
+          : "Live mode is on for this server. Sample founders are still always redirected to your test address."}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[16rem] flex-1"><label className="label" htmlFor="te">Test address</label><input id="te" type="email" className="input" placeholder={u.email} defaultValue={u.testEmail ?? ""} onBlur={async (e) => { const r = await call("/api/account", "PATCH", { testEmail: e.target.value }); r.ok ? mail.say("Test address saved.") : mail.say(r.data.error, true); reload(); }} /></div>
+        </div>
+        <p className="muted">Leave blank to use your account email. Mode is set by <code>SEND_MODE</code> on the server (default <code>test</code>).</p>
+      </Card>
+
       <Card title="Send from your own email">
         <p className="text-sm text-ink/80">Connect Gmail or Outlook and approved drafts in Messages are sent from your address. Kindred asks only for permission to send mail. You can still copy any draft and send it yourself.</p>
         <ul className="divide-y divide-periwinkle-100">

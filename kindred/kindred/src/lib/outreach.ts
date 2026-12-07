@@ -1,8 +1,9 @@
 import { prisma } from "./prisma";
-import { rankPeople, connectionSentence, type PersonLike } from "./matching";
+import { matchFounder, emailHooks } from "./founderMatch";
+import { resolveRecipient } from "./sendGuard";
 import { generateEmailWithLLM, type EmailContext } from "./llm";
 import { getTemplate, renderTemplate } from "./templates";
-import { addDays, nextBusinessSlot, nextWeekdaySlot, isBusinessTime } from "./utils";
+import { addDays, nextBusinessSlot, nextWeekdaySlot, isBusinessTime, parseJson } from "./utils";
 import { rankFacts } from "./facts";
 import { isMet, metSet } from "./pastChats";
 import { sendAs, AuthError } from "./send";
@@ -29,16 +30,29 @@ export async function defaultSignature(user: User) {
   return renderTemplate(t.body, { senderFirst: senderFirst(user), senderName: senderName(user), senderOrg: senderOrg(user) });
 }
 
-/** Build subject + body for a person (LLM first, template engine as fallback). */
-export async function composeInitial(user: User, person: Person, everyone: Person[]) {
+/**
+ * Build subject + body for a founder. The hook comes ONLY from genuine overlaps between the user's profile and the
+ * founder / startup (shared school, shared employer, shared interests, skills fit, opt-in groups). With no overlap it
+ * says so honestly and refers to what the startup actually builds. Open-source LLM first, rule-based template as fallback.
+ */
+export async function composeInitial(user: User, person: Person) {
+  const founder = await prisma.founder.findFirst({ where: { personId: person.id }, include: { startup: true } });
   const facts = await rankFacts(user.id); // affinity groups are included only if the user opted in
-  const matches = rankPeople(facts, everyone).find((r) => r.person.id === person.id)?.matches ?? [];
-  const top = matches[0];
+  let hooks: ReturnType<typeof emailHooks> = [];
+  if (founder) {
+    const s = founder.startup;
+    hooks = emailHooks(matchFounder(
+      facts,
+      { name: founder.name, education: parseJson(founder.education, []), pastCompanies: parseJson(founder.pastCompanies, []), groups: parseJson(founder.groups, []) },
+      { name: s.name, sector: s.sector, stage: s.stage, hq: s.hq, founded: s.founded, tags: parseJson(s.tags, []), score: s.score, oneLiner: s.oneLiner },
+    ));
+  }
   const org = senderOrg(user);
+  const fallback = founder ? `I've been following what ${founder.startup.name} is building (${founder.startup.oneLiner.toLowerCase()}) and wanted to learn more.` : "I came across your work and wanted to reach out.";
   const ctx: EmailContext = {
     senderName: senderName(user) || "a student", senderIntro: await senderIntro(user), firstName: first(person.name),
-    role: person.role, firm: person.firm, connectionLabel: top?.label ?? "Introduction",
-    connectionSentence: connectionSentence(top, person as PersonLike), otherConnections: matches.slice(1).map((m) => m.label),
+    role: person.role, firm: person.firm, connectionLabel: hooks[0]?.label ?? (founder ? `Interested in ${founder.startup.name}` : "Introduction"),
+    connectionSentence: hooks.length ? hooks.slice(0, 2).map((h) => h.sentence).join(" ") : fallback, otherConnections: hooks.slice(1).map((h) => h.label),
   };
   let out: { subject: string; body: string };
   const ai = await generateEmailWithLLM(ctx);
@@ -55,13 +69,17 @@ export async function composeInitial(user: User, person: Person, everyone: Perso
 const fullText = (o: { body: string; signature: string }) => `${o.body.trim()}\n\n${o.signature.trim()}`.trim();
 
 async function deliver(o: Full, kind: string, subject: string, text: string, to: string, toSelf = false) {
+  // Safe test mode: founders are never emailed. The guard decides where this really goes.
+  const g = toSelf ? { to, subject, text, redirected: false, reason: "" } : resolveRecipient(o.user, o.person, to, subject, text);
+  const log = (ok: boolean, error?: string) => prisma.messageLog.create({ data: { outreachId: o.id, kind, subject: g.subject, body: g.text, toEmail: g.to, intendedTo: to, redirected: g.redirected, ok, error } });
+  if (!g.to) { await log(false, g.reason); return { ok: false as const, error: g.reason, auth: true, via: "" }; } // nothing to send to: keep the draft
   try {
-    const r = await sendAs(o.user, { to, subject, text });
-    await prisma.messageLog.create({ data: { outreachId: o.id, kind, subject, body: text, toEmail: to, ok: true } });
+    const r = await sendAs(o.user, { to: g.to, subject: g.subject, text: g.text });
+    await log(true);
     return { ok: true as const, via: r.via, auth: false };
   } catch (e) {
     const error = (e as Error).message;
-    if (!toSelf) await prisma.messageLog.create({ data: { outreachId: o.id, kind, subject, body: text, toEmail: to, ok: false, error } });
+    if (!toSelf) await log(false, error);
     return { ok: false as const, error, auth: e instanceof AuthError, via: "" };
   }
 }
@@ -84,7 +102,7 @@ export async function sendInitial(id: string): Promise<{ ok: boolean; error?: st
     });
     return { ok: true };
   }
-  if (r.auth) { // mailbox needs reconnecting: not a bounce, keep the draft
+  if (r.auth) { // mailbox needs reconnecting or no address yet: not a bounce, keep the draft
     await prisma.outreach.update({ where: { id }, data: { status: o.status === "SCHEDULED" ? "DRAFTED" : o.status, scheduledAt: null } });
     return { ok: false, error: r.error };
   }
@@ -159,3 +177,4 @@ export async function tick(now = new Date()) {
   }
   return result;
 }
+

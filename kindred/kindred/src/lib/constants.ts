@@ -9,19 +9,25 @@ export const FACT_LABELS: Record<string, string> = {
   ROLE: "Past role",
   SKILL: "Skill",
   GROUP: "Group",
+  TARGET_SECTOR: "Target sector",
+  TARGET_STAGE: "Target stage",
+  TARGET_CITY: "Target city",
 };
 
-export const STATUSES = ["NEW", "DRAFTED", "SCHEDULED", "SENT", "FOLLOWUP_ACTIVE", "BOOKED", "COMPLETED", "BOUNCED"] as const;
+export const STATUSES = ["NEW", "DRAFTED", "SCHEDULED", "SENT", "FOLLOWUP_ACTIVE", "REPLIED", "BOOKED", "COMPLETED", "BOUNCED"] as const;
 export const STATUS_LABELS: Record<string, string> = {
-  NEW: "New",
+  NEW: "Shortlisted",
   DRAFTED: "Drafted",
   SCHEDULED: "Scheduled",
   SENT: "Sent",
-  FOLLOWUP_ACTIVE: "Follow-up active",
-  BOOKED: "Booked",
-  COMPLETED: "Completed",
+  FOLLOWUP_ACTIVE: "Follow-up",
+  REPLIED: "Replied",
+  BOOKED: "Meeting booked",
+  COMPLETED: "Closed",
   BOUNCED: "Bounced",
 };
+/** In safe test mode nothing reaches a founder, so "Sent" is honestly "Test sent". */
+export const statusLabel = (s: string, mode: string = "test") => (s === "SENT" && mode === "test" ? "Test sent" : STATUS_LABELS[s] ?? s);
 
 export const TEMPLATE_KINDS = ["INITIAL", "FOLLOWUP_1", "FOLLOWUP_2", "FOLLOWUP_3", "THANKS", "SIGNATURE"] as const;
 export const TEMPLATE_LABELS: Record<string, string> = {

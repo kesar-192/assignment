@@ -1,4 +1,5 @@
 import { extractFactsWithLLM } from "./llm";
+import { skillsIn, topicHits, topicLabel } from "./topics";
 
 export interface ExtractedFact { type: string; value: string }
 
@@ -55,9 +56,35 @@ export function heuristicExtract(text: string): ExtractedFact[] {
   return out.slice(0, 60);
 }
 
+/** PDF, DOCX, TXT or MD to plain text. All parsers are free, open-source and run locally. */
+export async function fileToText(file: File): Promise<string> {
+  const name = file.name.toLowerCase();
+  const buf = Buffer.from(await file.arrayBuffer());
+  if (name.endsWith(".pdf")) return pdfToText(buf);
+  if (name.endsWith(".docx")) {
+    const mod = await import("mammoth");
+    const extract = mod.extractRawText ?? (mod as unknown as { default: typeof mod }).default.extractRawText;
+    return (await extract({ buffer: buf })).value;
+  }
+  if (/\.(txt|md)$/.test(name)) return buf.toString("utf8");
+  throw new Error("unsupported");
+}
+
+// Interests we are willing to infer from a résumé (skills-like topics are left to the skills list).
+const INFERABLE = ["ai", "fintech", "edtech", "health", "climate", "commerce", "consumer", "mobility", "logistics", "careers", "open source", "dev tools"];
+
+/** Rule-based enrichment: skills spotted anywhere in the text, and interests implied by 2+ distinct keywords. */
+export function enrich(text: string, have: ExtractedFact[]): ExtractedFact[] {
+  const out = [...have];
+  const has = (t: string, v: string) => out.some((f) => f.type === t && f.value.toLowerCase() === v.toLowerCase());
+  for (const sk of skillsIn(text)) if (!has("SKILL", sk)) out.push({ type: "SKILL", value: sk });
+  for (const [topic, n] of Object.entries(topicHits(text))) if (n >= 2 && INFERABLE.includes(topic) && !has("INTEREST", topicLabel(topic))) out.push({ type: "INTEREST", value: topicLabel(topic) });
+  return out;
+}
+
 export async function extractFacts(text: string): Promise<ExtractedFact[]> {
   const valid = new Set(["UNIVERSITY", "MAJOR", "COMPANY", "ROLE", "SKILL", "INTEREST"]);
-  const llm = await extractFactsWithLLM(text);
-  if (llm && llm.length) return llm.filter((f) => valid.has(f.type) && f.value).slice(0, 60);
-  return heuristicExtract(text);
+  const llm = await extractFactsWithLLM(text); // optional open-source model; null when LLM_PROVIDER=template
+  const base = llm && llm.length ? llm.filter((f) => valid.has(f.type) && f.value) : heuristicExtract(text);
+  return enrich(text, base).slice(0, 80);
 }

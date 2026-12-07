@@ -1,7 +1,6 @@
 node_modules
 .next
-.env*
-!.env.example
+.env
 prisma/*.db
 prisma/*.db-journal
 next-env.d.ts

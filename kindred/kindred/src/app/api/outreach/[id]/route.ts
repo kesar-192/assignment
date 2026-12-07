@@ -6,7 +6,7 @@ import { isPastChat, sendInitial, sendPreview, sendThanks } from "@/lib/outreach
 
 /**
  * PATCH body: { action, ...fields }
- * save | test_copy | send_now | schedule | switch_email | mark_replied | mark_booked | cancel_booking | mark_completed | send_thanks | unschedule
+ * save | test_copy | send_now | schedule | switch_email | mark_replied | start_followup | mark_booked | cancel_booking | mark_completed | send_thanks | unschedule | update_tracking
  */
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const userId = await getUserId();
@@ -50,7 +50,11 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       return NextResponse.json(r, { status: r.ok ? 200 : 502 });
     }
     case "mark_replied":
-      return NextResponse.json(await upd({ repliedAt: now, nextFollowUpAt: null, status: o.status === "FOLLOWUP_ACTIVE" ? "SENT" : o.status }));
+      return NextResponse.json(await upd({ repliedAt: now, nextFollowUpAt: null, status: "REPLIED" }));
+    case "start_followup": // manual follow-up marker; the day 7/14/21 cron continues from here
+      return NextResponse.json(await upd({ status: "FOLLOWUP_ACTIVE" }));
+    case "update_tracking":
+      return NextResponse.json(await upd({ notes: String(b.notes ?? "").slice(0, 2000), nextStep: String(b.nextStep ?? "").slice(0, 200) }));
     case "mark_booked":
       return NextResponse.json(await upd({ status: "BOOKED", bookedAt: now, nextFollowUpAt: null }));
     case "cancel_booking": // reset the cadence: day 7 / 14 / 21 start again from now

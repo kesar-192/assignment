@@ -7,6 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "db:push": "prisma db push",
     "seed": "tsx prisma/seed.ts",
     "setup": "prisma db push && tsx prisma/seed.ts",
@@ -16,6 +17,7 @@
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
+    "mammoth": "^1.8.0",
     "next": "14.2.15",
     "next-auth": "^4.24.8",
     "node-cron": "^3.0.3",

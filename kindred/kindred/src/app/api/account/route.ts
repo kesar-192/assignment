@@ -5,6 +5,7 @@ import { getUserId } from "@/lib/auth";
 import { configured } from "@/lib/connections";
 import { startOfWeekUtc, validTz } from "@/lib/utils";
 import { bookingUrl } from "@/lib/sender";
+import { sendMode } from "@/lib/sendGuard";
 
 export async function GET() {
   const userId = await getUserId({ allowDeactivated: true });
@@ -25,7 +26,7 @@ export async function GET() {
     user: {
       email: u.email, name: u.name, displayName: u.displayName, orgName: u.orgName, provider: u.provider, hasPassword: !!u.passwordHash,
       affinityEnabled: u.affinityEnabled, weeklyGoal: u.weeklyGoal, goalMetric: u.goalMetric, dailyLimit: u.dailyLimit, sendVia: u.sendVia,
-      includeBookingLink: u.includeBookingLink, timezone: tz, bookingUrl: bookingUrl(u.bookingSlug!), deactivatedAt: u.deactivatedAt, deletionScheduledAt: u.deletionScheduledAt,
+      includeBookingLink: u.includeBookingLink, testEmail: u.testEmail, sendMode: sendMode(), timezone: tz, bookingUrl: bookingUrl(u.bookingSlug!), deactivatedAt: u.deactivatedAt, deletionScheduledAt: u.deletionScheduledAt,
     },
     connections, availability, groups: groups.map((g) => ({ id: g.id, name: g.value, category: g.source.split(":")[1] ?? "other" })),
     providers: { google: configured("google"), microsoft: configured("microsoft") },
@@ -46,6 +47,7 @@ export async function PATCH(req: Request) {
   if ("dailyLimit" in b) { const n = int(b.dailyLimit, 1, 50); if (n === null) return NextResponse.json({ error: "Daily limit must be a whole number from 1 to 50." }, { status: 400 }); data.dailyLimit = n; }
   if ("goalMetric" in b && ["outreach", "chats"].includes(b.goalMetric)) data.goalMetric = b.goalMetric;
   if ("sendVia" in b && ["connected", "smtp"].includes(b.sendVia)) data.sendVia = b.sendVia;
+  if ("testEmail" in b) { const t = String(b.testEmail ?? "").trim(); if (t && !/^\S+@\S+\.\S+$/.test(t)) return NextResponse.json({ error: "Enter a valid test email." }, { status: 400 }); data.testEmail = t || null; }
   if ("includeBookingLink" in b) data.includeBookingLink = !!b.includeBookingLink;
   if ("affinityEnabled" in b) data.affinityEnabled = !!b.affinityEnabled;
   if ("timezone" in b) { if (!validTz(b.timezone)) return NextResponse.json({ error: "Unknown timezone." }, { status: 400 }); data.timezone = b.timezone; }

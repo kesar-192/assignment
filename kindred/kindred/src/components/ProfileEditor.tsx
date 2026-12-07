@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { FACT_LABELS } from "@/lib/constants";
 
 interface Fact { id: string; type: string; value: string; source: string }
-interface Bg { name: string; hometownCity: string; hometownCountry: string; highSchool: string; nationality: string; interests: string }
+interface Bg { name: string; hometownCity: string; hometownCountry: string; highSchool: string; nationality: string; interests: string; targetSectors: string; targetCities: string; targetStages: string[] }
+const STAGES = ["Seed", "Series A-B", "Series C+", "Public/Profitable"];
 
 /** Resume upload + background answers + editable "Profile Facts" cards. Used by /onboarding and /settings/profile. */
 export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => void; saveLabel: string }) {
   const [facts, setFacts] = useState<Fact[]>([]);
-  const [bg, setBg] = useState<Bg>({ name: "", hometownCity: "", hometownCountry: "", highSchool: "", nationality: "", interests: "" });
+  const [bg, setBg] = useState<Bg>({ name: "", hometownCity: "", hometownCountry: "", highSchool: "", nationality: "", interests: "", targetSectors: "", targetCities: "", targetStages: [] });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState({ type: "INTEREST", value: "" });
@@ -22,6 +23,7 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
       name: d.user.name ?? "", hometownCity: city?.trim() ?? "", hometownCountry: rest.join(",").trim(),
       highSchool: pick("HIGH_SCHOOL")[0]?.value ?? "", nationality: pick("NATIONALITY")[0]?.value ?? "",
       interests: pick("INTEREST").map((f: Fact) => f.value).join(", "),
+      targetSectors: pick("TARGET_SECTOR").map((f: Fact) => f.value).join(", "), targetCities: pick("TARGET_CITY").map((f: Fact) => f.value).join(", "), targetStages: pick("TARGET_STAGE").map((f: Fact) => f.value),
     });
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -54,17 +56,17 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
     <div className="space-y-6">
       <section className="card p-6">
         <h2 className="text-2xl">1. Upload your resume</h2>
-        <p className="muted mt-1">PDF only. We read education, past companies, roles and skills.</p>
+        <p className="muted mt-1">PDF, DOCX or TXT. Parsed locally on this server: no AI service or API key involved. We read education, past companies, roles, skills, and infer interests from what you wrote.</p>
         <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-periwinkle-300 bg-periwinkle-50 px-4 py-8 text-center hover:border-royal">
-          <span className="font-medium">Choose a PDF</span>
+          <span className="font-medium">Choose a file (PDF, DOCX, TXT)</span>
           <span className="muted">or drop it here</span>
-          <input type="file" accept="application/pdf" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+          <input type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
         {msg && <p role="status" className="mt-3 text-sm text-royal-dark">{msg}</p>}
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="text-2xl">2. Where you're from and what you do</h2>
+        <h2 className="text-2xl">2. About you</h2>
         <div><label className="label" htmlFor="nm">Your name</label><input id="nm" className="input" value={bg.name} onChange={set("name")} /></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="hc">Hometown city</label><input id="hc" className="input" placeholder="Delhi" value={bg.hometownCity} onChange={set("hometownCity")} /></div>
@@ -72,14 +74,26 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
           <div><label className="label" htmlFor="hs">High school</label><input id="hs" className="input" placeholder="Any school, anywhere" value={bg.highSchool} onChange={set("highSchool")} /></div>
           <div><label className="label" htmlFor="na">Nationality</label><input id="na" className="input" placeholder="Indian" value={bg.nationality} onChange={set("nationality")} /></div>
         </div>
-        <div><label className="label" htmlFor="in">Extracurriculars and interests (comma separated)</label><textarea id="in" rows={2} className="input" placeholder="Cricket, hackathons, photography" value={bg.interests} onChange={set("interests")} /></div>
+        <div><label className="label" htmlFor="in">Interests (comma separated)</label><textarea id="in" rows={2} className="input" placeholder="Fintech, AI, open source, cricket" value={bg.interests} onChange={set("interests")} /></div>
+      </section>
+
+      <section className="card space-y-4 p-6">
+        <h2 className="text-2xl">3. What are you looking for?</h2>
+        <p className="muted">Your target preferences weigh heavily in the ranking.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="label" htmlFor="ts">Sectors</label><input id="ts" className="input" placeholder="fintech, ai, dev tools, edtech" value={bg.targetSectors} onChange={set("targetSectors")} /></div>
+          <div><label className="label" htmlFor="tc">Cities</label><input id="tc" className="input" placeholder="Bengaluru, Delhi, Mumbai" value={bg.targetCities} onChange={set("targetCities")} /></div>
+        </div>
+        <fieldset><legend className="label">Company stage</legend>
+          <div className="flex flex-wrap gap-3">{STAGES.map((st) => <label key={st} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bg.targetStages.includes(st)} onChange={(e) => setBg({ ...bg, targetStages: e.target.checked ? [...bg.targetStages, st] : bg.targetStages.filter((x) => x !== st) })} />{st}</label>)}</div>
+        </fieldset>
       </section>
 
       <section className="card p-6">
         <h2 className="text-2xl">What Kindred read</h2>
-        <p className="muted mt-1">These facts drive your rankings. Edit or delete any of them.</p>
+        <p className="muted mt-1">These facts drive your rankings. Interests inferred from your résumé are shown too. Edit or delete anything that's wrong.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {facts.filter((f) => f.type !== "GROUP").map((f) => (
+          {facts.filter((f) => f.type !== "GROUP" && !f.type.startsWith("TARGET_")).map((f) => (
             <div key={f.id} className="rounded-xl border border-periwinkle-200 p-3">
               <p className="text-xs text-ink/50">{FACT_LABELS[f.type] ?? f.type}</p>
               <input aria-label={`${FACT_LABELS[f.type]} value`} className="mt-1 w-full bg-transparent text-sm font-medium focus:outline-none focus:ring-2 focus:ring-royal/30" defaultValue={f.value} onBlur={(e) => e.target.value !== f.value && patch(f.id, e.target.value)} />
@@ -89,7 +103,7 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
           {!facts.length && <p className="muted sm:col-span-2">Nothing yet. Upload a resume or fill in the answers above.</p>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <select aria-label="Fact type" className="input w-auto" value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })}>{Object.entries(FACT_LABELS).filter(([k]) => k !== "GROUP").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select aria-label="Fact type" className="input w-auto" value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })}>{Object.entries(FACT_LABELS).filter(([k]) => k !== "GROUP" && !k.startsWith("TARGET_")).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input aria-label="New fact" className="input w-auto min-w-[12rem] flex-1" placeholder="Add a fact" value={adding.value} onChange={(e) => setAdding({ ...adding, value: e.target.value })} onKeyDown={(e) => e.key === "Enter" && add()} />
           <button className="btn-ghost" onClick={add}>Add</button>
         </div>

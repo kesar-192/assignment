@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/auth";
-import { extractFacts, pdfToText } from "@/lib/resume";
+import { extractFacts, fileToText } from "@/lib/resume";
 
 export const runtime = "nodejs";
 
@@ -9,18 +9,18 @@ export async function POST(req: Request) {
   const userId = await getUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const file = (await req.formData()).get("resume");
-  if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".pdf"))
-    return NextResponse.json({ error: "Upload your resume as a PDF." }, { status: 400 });
-  if (file.size > 5_000_000) return NextResponse.json({ error: "PDF must be under 5 MB." }, { status: 400 });
+  if (!(file instanceof File) || !/\.(pdf|docx|txt|md)$/i.test(file.name))
+    return NextResponse.json({ error: "Upload your resume as a PDF, DOCX or TXT file." }, { status: 400 });
+  if (file.size > 5_000_000) return NextResponse.json({ error: "The file must be under 5 MB." }, { status: 400 });
 
   let text = "";
   try {
-    text = await pdfToText(Buffer.from(await file.arrayBuffer()));
+    text = await fileToText(file);
   } catch {
-    return NextResponse.json({ error: "We couldn't read that PDF. Try exporting it again from Word or Docs." }, { status: 422 });
+    return NextResponse.json({ error: "We couldn\'t read that file. Try exporting it again as a PDF, or save it as plain text." }, { status: 422 });
   }
   if (text.trim().length < 40)
-    return NextResponse.json({ error: "This PDF has no selectable text (it may be a scan). Export a text-based PDF." }, { status: 422 });
+    return NextResponse.json({ error: "This file has no readable text (a scanned PDF?). Export a text-based PDF or use a .txt file." }, { status: 422 });
 
   const facts = await extractFacts(text);
   await prisma.$transaction([

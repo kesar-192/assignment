@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-periwinkle-100 font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-serif tracking-tight; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-periwinkle-200 bg-white shadow-card; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-royal text-white hover:bg-royal-dark; }
+  .btn-ghost { @apply btn border border-periwinkle-300 bg-white text-ink hover:bg-periwinkle-50; }
+  .btn-sm { @apply px-3.5 py-1.5 text-xs; }
+  .input { @apply w-full rounded-xl border border-periwinkle-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-royal focus:outline-none focus:ring-2 focus:ring-royal/20; }
+  .label { @apply mb-1.5 block text-sm font-medium; }
+  .chip { @apply inline-flex items-center rounded-full bg-periwinkle-100 px-2.5 py-1 text-xs font-medium text-royal-dark; }
+  .muted { @apply text-sm text-ink/60; }
+}
+
+.backdrop {
+  background:
+    radial-gradient(60rem 28rem at 50% -8rem, #c9cffb 0%, rgba(201,207,251,0) 70%),
+    radial-gradient(30rem 20rem at 100% 20%, #ddd6fb 0%, rgba(221,214,251,0) 70%),
+    #ebedfe;
+}
+
+/* walkthrough highlight */
+.tour-highlight { outline: 3px solid #2142e0; outline-offset: 4px; border-radius: 12px; position: relative; z-index: 41; background-color: #fff; }

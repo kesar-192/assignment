@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// SQLite keeps setup to one command. For Postgres: set provider = "postgresql",
+// point DATABASE_URL at your server, and run `npx prisma db push`.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String?
+  passwordHash String?
+  onboarded    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  facts        ProfileFact[]
+  outreach     Outreach[]
+  templates    Template[]
+  pastChats    PastChat[]
+
+  // --- Account & settings ---
+  displayName         String? // used for email sign-offs
+  orgName             String? // short school / org name, used in subjects and templates
+  provider            String             @default("credentials") // credentials | google
+  affinityEnabled     Boolean            @default(false) // opt-in: faith / civic / alumni / cultural groups
+  weeklyGoal          Int                @default(5)
+  goalMetric          String             @default("outreach") // outreach | chats
+  dailyLimit          Int                @default(10) // max scheduled sends per business day
+  sendVia             String             @default("connected") // connected | smtp
+  includeBookingLink  Boolean            @default(false)
+  timezone            String?
+  bookingSlug         String?            @unique
+  deactivatedAt       DateTime? // set when the user deletes their account
+  deletionScheduledAt DateTime? // hard-delete after the 30-day grace period
+  connections         ConnectedAccount[]
+  availability        AvailabilitySlot[]
+  exportJobs          ExportJob[]
+}
+
+// A single fact about the user: UNIVERSITY | MAJOR | HIGH_SCHOOL | HOMETOWN | NATIONALITY | INTEREST | COMPANY | ROLE | SKILL
+model ProfileFact {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  value     String
+  source    String   @default("manual") // "resume" | "manual"
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Mock professional directory. List-like columns are JSON strings (SQLite has no arrays).
+model Person {
+  id            String     @id @default(cuid())
+  name          String
+  role          String
+  firm          String
+  city          String
+  country       String
+  university    String
+  highSchool    String
+  hometown      String
+  nationality   String
+  interests     String // JSON string[]
+  pastCompanies String // JSON string[]
+  groups        String   @default("[]") // JSON string[]: alumni / civic / cultural / faith groups
+  email         String
+  altEmail      String?
+  linkedinUrl   String
+  bio           String
+  experience    String // JSON {title, company, years}[]
+  education     String // JSON {school, degree, years}[]
+  outreach      Outreach[]
+}
+
+// One row per (user, person): the draft + its place in the pipeline.
+// status: NEW | DRAFTED | SCHEDULED | SENT | FOLLOWUP_ACTIVE | BOOKED | COMPLETED | BOUNCED
+model Outreach {
+  id             String       @id @default(cuid())
+  userId         String
+  personId       String
+  status         String       @default("NEW")
+  subject        String       @default("")
+  body           String       @default("")
+  signature      String       @default("")
+  toEmail        String       @default("")
+  scheduledAt    DateTime?
+  sentAt         DateTime?
+  cycleStartAt   DateTime? // start of the current follow-up cycle (reset if a booking is cancelled)
+  followUpsSent  Int          @default(0)
+  nextFollowUpAt DateTime?
+  repliedAt      DateTime?
+  bookedAt       DateTime?
+  bounceCount    Int          @default(0)
+  bounceReason   String?
+  retryAt        DateTime?
+  sentVia        String? // smtp | google | microsoft
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person         Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  logs           MessageLog[]
+
+  @@unique([userId, personId])
+  @@index([status, scheduledAt])
+}
+
+model MessageLog {
+  id         String   @id @default(cuid())
+  outreachId String
+  kind       String // INITIAL | FOLLOWUP_1..3 | THANKS | PREVIEW
+  subject    String
+  body       String
+  toEmail    String
+  ok         Boolean
+  error      String?
+  createdAt  DateTime @default(now())
+  outreach   Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
+}
+
+// kind: INITIAL | FOLLOWUP_1 | FOLLOWUP_2 | FOLLOWUP_3 | THANKS | SIGNATURE
+model Template {
+  id      String @id @default(cuid())
+  userId  String
+  kind    String
+  subject String @default("")
+  body    String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+}
+
+model PastChat {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  firm        String?
+  linkedinUrl String?
+  personId    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Indian startup database (curated seed; extend via CSV/API). `score` comes from src/lib/startupScore.ts
+model Startup {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  website   String
+  domain    String // email domain, e.g. razorpay.com
+  sector    String
+  stage     String // Seed | Series A-B | Series C+ | Public/Profitable
+  hq        String
+  founded   Int
+  engLed    Boolean   @default(true) // founders are technical / product-engineering is core
+  oneLiner  String
+  score     Int       @default(0)
+  founders  Founder[]
+}
+
+// emailStatus: UNKNOWN | VERIFIED | RISKY (domain accepts all) | INVALID
+model Founder {
+  id              String  @id @default(cuid())
+  startupId       String
+  name            String
+  title           String  @default("Co-founder")
+  email           String?
+  emailStatus     String  @default("UNKNOWN")
+  emailCandidates String  @default("[]") // JSON {email, status}[]
+  personId        String? // set once added to the outreach directory
+  startup         Startup @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@index([startupId])
+}
+
+// OAuth connection to a mailbox or calendar. Tokens are AES-256-GCM encrypted (src/lib/crypto.ts) and never exported.
+// kind: EMAIL | CALENDAR   provider: google | microsoft   status: ACTIVE | NEEDS_RECONNECT
+model ConnectedAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  kind         String
+  provider     String
+  email        String
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  scope        String    @default("")
+  status       String    @default("ACTIVE")
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, provider])
+}
+
+// Weekly hours when the user is open to chats. weekday 0=Sun..6=Sat, minutes since local midnight.
+model AvailabilitySlot {
+  id       String @id @default(cuid())
+  userId   String
+  weekday  Int
+  startMin Int
+  endMin   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// status: PENDING | READY | FAILED | EXPIRED. The JSON file is built server-side and kept for 24h.
+model ExportJob {
+  id          String    @id @default(cuid())
+  userId      String
+  status      String    @default("PENDING")
+  data        String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  expiresAt   DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { TEMPLATE_LABELS } from "@/lib/constants";
+import PageHeader from "@/components/PageHeader";
 
 interface T { kind: string; subject: string; body: string; isDefault: boolean }
 
@@ -19,8 +20,7 @@ export default function Templates() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-medium">Templates</h1>
-      <p className="muted mt-1">Used for follow-ups, thank-you notes and the fallback draft writer. Placeholders: <code>{"{{firstName}} {{firm}} {{role}} {{senderFirst}} {{senderName}} {{senderOrg}} {{originalSubject}}"}</code> and, for the initial template, <code>{"{{connectionLabel}} {{connectionSentence}} {{senderIntro}}"}</code>.</p>
+      <PageHeader eyebrow="Writing" title="Templates" description={<>Used for follow-ups, thank-you notes and the fallback draft writer. Placeholders: <code className="rounded bg-periwinkle-200/60 px-1 py-0.5 text-xs">{"{{firstName}} {{firm}} {{role}} {{senderFirst}} {{senderName}} {{senderOrg}} {{originalSubject}}"}</code> and, for the initial template, <code className="rounded bg-periwinkle-200/60 px-1 py-0.5 text-xs">{"{{connectionLabel}} {{connectionSentence}} {{senderIntro}}"}</code>.</>} />
       {note && <p role="status" className="mt-3 text-sm text-royal-dark">{note}</p>}
       <div className="mt-6 space-y-6">
         {list.map((t) => (

@@ -21,7 +21,7 @@ export default function Faq() {
             aria-expanded={open === i} aria-controls={`faq-${i}`} onClick={() => setOpen(open === i ? null : i)}
           >
             {q}
-            <span aria-hidden className={`text-royal transition-transform ${open === i ? "rotate-45" : ""}`}>+</span>
+            <span aria-hidden className="text-royal" style={{ display: "inline-block", transform: `rotate(${open === i ? 45 : 0}deg)`, transition: "transform 160ms var(--ease)" }}>+</span>
           </button>
           {open === i && <p id={`faq-${i}`} className="px-6 pb-5 text-ink/70">{a}</p>}
         </div>

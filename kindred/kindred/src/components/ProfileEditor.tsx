@@ -13,6 +13,7 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState({ type: "INTEREST", value: "" });
+  const [over, setOver] = useState(false);
 
   const load = useCallback(async () => {
     const d = await (await fetch("/api/profile")).json();
@@ -54,19 +55,21 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
 
   return (
     <div className="space-y-6">
-      <section className="card p-6">
-        <h2 className="text-2xl">1. Upload your resume</h2>
+      <section className="card p-6 sm:p-7">
+        <h2 className="flex items-center gap-3 text-2xl"><span className="step-num">1</span>Upload your resume</h2>
         <p className="muted mt-1">PDF, DOCX or TXT. Parsed locally on this server: no AI service or API key involved. We read education, past companies, roles, skills, and infer interests from what you wrote.</p>
-        <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-periwinkle-300 bg-periwinkle-50 px-4 py-8 text-center hover:border-royal">
-          <span className="font-medium">Choose a file (PDF, DOCX, TXT)</span>
+        <label className="dropzone mt-4" data-over={over}
+          onDragOver={(e) => { e.preventDefault(); if (!busy) setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f && !busy) upload(f); }}>
+          <span className="font-medium">{busy ? "Reading…" : "Choose a file (PDF, DOCX, TXT)"}</span>
           <span className="muted">or drop it here</span>
           <input type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
-        {msg && <p role="status" className="mt-3 text-sm text-royal-dark">{msg}</p>}
+        {msg && <p role="status" className="mt-3 flex items-center gap-2 text-sm font-medium text-royal-dark">{busy && <span className="spinner" aria-hidden />}{msg}</p>}
       </section>
 
-      <section className="card space-y-4 p-6">
-        <h2 className="text-2xl">2. About you</h2>
+      <section className="card space-y-4 p-6 sm:p-7">
+        <h2 className="flex items-center gap-3 text-2xl"><span className="step-num">2</span>About you</h2>
         <div><label className="label" htmlFor="nm">Your name</label><input id="nm" className="input" value={bg.name} onChange={set("name")} /></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="hc">Hometown city</label><input id="hc" className="input" placeholder="Delhi" value={bg.hometownCity} onChange={set("hometownCity")} /></div>
@@ -77,30 +80,30 @@ export default function ProfileEditor({ onSaved, saveLabel }: { onSaved?: () => 
         <div><label className="label" htmlFor="in">Interests (comma separated)</label><textarea id="in" rows={2} className="input" placeholder="Fintech, AI, open source, cricket" value={bg.interests} onChange={set("interests")} /></div>
       </section>
 
-      <section className="card space-y-4 p-6">
-        <h2 className="text-2xl">3. What are you looking for?</h2>
+      <section className="card space-y-4 p-6 sm:p-7">
+        <h2 className="flex items-center gap-3 text-2xl"><span className="step-num">3</span>What are you looking for?</h2>
         <p className="muted">Your target preferences weigh heavily in the ranking.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className="label" htmlFor="ts">Sectors</label><input id="ts" className="input" placeholder="fintech, ai, dev tools, edtech" value={bg.targetSectors} onChange={set("targetSectors")} /></div>
           <div><label className="label" htmlFor="tc">Cities</label><input id="tc" className="input" placeholder="Bengaluru, Delhi, Mumbai" value={bg.targetCities} onChange={set("targetCities")} /></div>
         </div>
         <fieldset><legend className="label">Company stage</legend>
-          <div className="flex flex-wrap gap-3">{STAGES.map((st) => <label key={st} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bg.targetStages.includes(st)} onChange={(e) => setBg({ ...bg, targetStages: e.target.checked ? [...bg.targetStages, st] : bg.targetStages.filter((x) => x !== st) })} />{st}</label>)}</div>
+          <div className="flex flex-wrap gap-3">{STAGES.map((st) => <label key={st} className="flex cursor-pointer items-center gap-2 rounded-full border border-periwinkle-300 bg-white px-3.5 py-1.5 text-sm hover:border-royal/40"><input type="checkbox" checked={bg.targetStages.includes(st)} onChange={(e) => setBg({ ...bg, targetStages: e.target.checked ? [...bg.targetStages, st] : bg.targetStages.filter((x) => x !== st) })} />{st}</label>)}</div>
         </fieldset>
       </section>
 
-      <section className="card p-6">
+      <section className="card p-6 sm:p-7">
         <h2 className="text-2xl">What Kindred read</h2>
         <p className="muted mt-1">These facts drive your rankings. Interests inferred from your résumé are shown too. Edit or delete anything that's wrong.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {facts.filter((f) => f.type !== "GROUP" && !f.type.startsWith("TARGET_")).map((f) => (
-            <div key={f.id} className="rounded-xl border border-periwinkle-200 p-3">
-              <p className="text-xs text-ink/50">{FACT_LABELS[f.type] ?? f.type}</p>
-              <input aria-label={`${FACT_LABELS[f.type]} value`} className="mt-1 w-full bg-transparent text-sm font-medium focus:outline-none focus:ring-2 focus:ring-royal/30" defaultValue={f.value} onBlur={(e) => e.target.value !== f.value && patch(f.id, e.target.value)} />
-              <button className="mt-1 text-xs text-red-600 hover:underline" onClick={() => del(f.id)}>Delete</button>
+            <div key={f.id} className="fact">
+              <p className="eyebrow">{FACT_LABELS[f.type] ?? f.type}</p>
+              <input aria-label={`${FACT_LABELS[f.type]} value`} className="mt-1 w-full rounded bg-transparent text-sm font-medium focus:outline-none" defaultValue={f.value} onBlur={(e) => e.target.value !== f.value && patch(f.id, e.target.value)} />
+              <button className="mt-1 rounded text-xs text-ink/50 hover:text-red-600" onClick={() => del(f.id)}>Delete</button>
             </div>
           ))}
-          {!facts.length && <p className="muted sm:col-span-2">Nothing yet. Upload a resume or fill in the answers above.</p>}
+          {!facts.length && <p className="empty sm:col-span-2">Nothing yet. Upload a resume or fill in the answers above.</p>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <select aria-label="Fact type" className="input w-auto" value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })}>{Object.entries(FACT_LABELS).filter(([k]) => k !== "GROUP" && !k.startsWith("TARGET_")).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import StatusChip from "@/components/StatusChip";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 
 interface Item {
   id: string; status: string; subject: string; body: string; signature: string; toEmail: string; scheduledAt: string | null;
@@ -62,21 +64,21 @@ export default function Messages() {
 
   return (
     <div>
-      <h1 className="mb-4 text-4xl font-medium">Messages</h1>
+      <PageHeader eyebrow="Outreach" title="Messages" description="Review each draft, edit it freely, then test-send it to yourself." />
       {mode === "test" ? (
-        <p role="note" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><b>Safe test mode.</b> Every send is delivered to <b>{testTo || "your account email"}</b>, never to a founder. Each copy is labelled with who it was written for. Change the test address under Account.</p>
+        <p role="note" className="notice mb-5 border-amber-200 bg-amber-50 text-amber-900"><b>Safe test mode.</b> Every send is delivered to <b>{testTo || "your account email"}</b>, never to a founder. Each copy is labelled with who it was written for. Change the test address under Account.</p>
       ) : (
-        <p role="note" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><b>Live mode.</b> Emails go to real addresses, except the sample founders, which are always redirected to you.</p>
+        <p role="note" className="notice mb-5 border-red-200 bg-red-50 text-red-900"><b>Live mode.</b> Emails go to real addresses, except the sample founders, which are always redirected to you.</p>
       )}
-      <div className="mb-4 flex gap-2" role="tablist">
+      <div className="mb-5 flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Message folders">
         {TABS.map(([label, st], i) => (
-          <button key={label} role="tab" aria-selected={tab === i} onClick={() => { setTab(i); setSelId(null); }} className={`btn btn-sm ${tab === i ? "bg-royal text-white" : "bg-white text-ink"}`}>
-            {label} {st.length > 0 && <span className="opacity-60">{items.filter((x) => st.includes(x.status)).length}</span>}
+          <button key={label} role="tab" aria-selected={tab === i} onClick={() => { setTab(i); setSelId(null); }} className={`btn btn-sm ${tab === i ? "bg-royal text-white" : "border border-periwinkle-300 bg-white text-ink"}`}>
+            {label}{st.length > 0 && <span className="tab-count">{items.filter((x) => st.includes(x.status)).length}</span>}
           </button>
         ))}
       </div>
       {tab === 0 && list.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-3"><button className="btn-primary btn-sm" disabled={busy} onClick={batch}>Schedule all as daily batch</button><span className="muted">Spreads sends over business days, up to your daily limit.</span></div>}
-      {note && !draft && <p role="status" className="mb-4 text-sm text-royal-dark">{note}</p>}
+      {note && !draft && <p role="status" className="notice mb-4 border-periwinkle-300 bg-white text-royal-dark">{note}</p>}
       {tab === 4 && (
         <section className="card divide-y divide-periwinkle-100" aria-label="Test outbox">
           <p className="muted p-4">Everything Kindred produced: who it was written for, and where it was actually delivered.</p>
@@ -87,20 +89,20 @@ export default function Messages() {
               <p className="mt-2 font-medium">{l.subject}</p><pre className="mt-1 whitespace-pre-wrap font-sans text-ink/80">{l.body}</pre>
             </details>
           ))}
-          {!logs.length && <p className="p-8 text-center text-ink/60">Nothing sent yet.</p>}
+          {!logs.length && <p className="p-10 text-center text-ink/60">Nothing sent yet.</p>}
         </section>
       )}
       <div className={`grid gap-6 lg:grid-cols-[320px_1fr] ${tab === 4 ? "hidden" : ""}`}>
         <ul className="card max-h-[70vh] overflow-y-auto">
           {list.map((i) => (
             <li key={i.id}>
-              <button onClick={() => setSelId(i.id)} className={`block w-full border-b border-periwinkle-100 p-4 text-left hover:bg-periwinkle-50 ${selId === i.id ? "bg-periwinkle-100" : ""}`}>
+              <button onClick={() => setSelId(i.id)} aria-current={selId === i.id ? "true" : undefined} className={`block w-full border-b border-periwinkle-100 p-4 text-left hover:bg-periwinkle-50 ${selId === i.id ? "bg-periwinkle-100 shadow-[inset_3px_0_0_#2142E0]" : ""}`}>
                 <span className="flex items-center justify-between gap-2"><span className="font-medium">{i.person.name}</span><StatusChip status={i.status} mode={mode} /></span>
                 <span className="muted block truncate">{i.subject || "No draft yet"}</span>
               </button>
             </li>
           ))}
-          {!list.length && <li className="p-6 text-center text-sm text-ink/60">{tab === 0 ? "No drafts yet. Pick people on the People page and choose Generate drafts." : "Nothing here yet."}</li>}
+          {!list.length && <li><EmptyState title={tab === 0 ? "No drafts yet" : "Nothing here yet"} body={tab === 0 ? "Pick people on the People page and choose Generate drafts." : undefined} /></li>}
         </ul>
 
         {draft ? (
@@ -134,9 +136,9 @@ export default function Messages() {
             )}
             {!editable && <div><button className="btn-ghost btn-sm" onClick={copyEmail}>Copy email</button>{draft.sentVia && <span className="muted ml-3">Sent from {({ google: "your Gmail", microsoft: "your Outlook", smtp: "Kindred" } as Record<string, string>)[draft.sentVia]}</span>}</div>}
             {draft.scheduledAt && draft.status === "SCHEDULED" && <p className="muted">Sends {new Date(draft.scheduledAt).toLocaleString()} (business hours only).</p>}
-            {note && <p role="status" className="text-sm text-royal-dark">{note}</p>}
+            {note && <p role="status" className="text-sm font-medium text-royal-dark">{note}</p>}
           </section>
-        ) : <div className="card grid place-items-center p-12 text-ink/60">Select a message to review it.</div>}
+        ) : <div className="card"><EmptyState title="Select a message" body="Choose a draft on the left to review and edit it." /></div>}
       </div>
     </div>
   );

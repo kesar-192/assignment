@@ -2,23 +2,133 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Motion rules (performance contract)
+ * - Animate only transform / opacity, plus colour, background-colour and border-colour on small controls.
+ * - Never `transition: all`, never animate box-shadow / filter / blur / width / height / left / top.
+ * - Shadows are static; hover feedback comes from border-colour + a 1px transform lift.
+ */
+:root {
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+}
+
 @layer base {
-  html { scroll-behavior: smooth; }
-  body { @apply bg-periwinkle-100 font-sans text-ink antialiased; }
-  h1, h2, h3 { @apply font-serif tracking-tight; }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+  html { scroll-behavior: smooth; scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-periwinkle-100 font-sans text-[15px] leading-relaxed text-ink antialiased; text-rendering: optimizeLegibility; }
+  h1, h2, h3 { @apply font-serif tracking-tight; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: #d8dcfb; }
+  textarea { resize: vertical; }
+  :focus-visible { outline: 2px solid #2142e0; outline-offset: 2px; }
+  input[type="checkbox"], input[type="range"] { accent-color: #2142e0; }
+  input[type="checkbox"] { @apply h-4 w-4 cursor-pointer rounded; }
+  summary { @apply rounded-md; }
 }
 
 @layer components {
+  /* ---------- Surfaces ---------- */
   .card { @apply rounded-2xl border border-periwinkle-200 bg-white shadow-card; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-royal text-white hover:bg-royal-dark; }
-  .btn-ghost { @apply btn border border-periwinkle-300 bg-white text-ink hover:bg-periwinkle-50; }
-  .btn-sm { @apply px-3.5 py-1.5 text-xs; }
-  .input { @apply w-full rounded-xl border border-periwinkle-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-royal focus:outline-none focus:ring-2 focus:ring-royal/20; }
-  .label { @apply mb-1.5 block text-sm font-medium; }
-  .chip { @apply inline-flex items-center rounded-full bg-periwinkle-100 px-2.5 py-1 text-xs font-medium text-royal-dark; }
+  .card-flat { @apply rounded-2xl border border-periwinkle-200 bg-white; }
+  .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+  /* Clickable card: lift + border colour only (no shadow animation). */
+  .card-interactive { @apply card; transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
+  .card-interactive:hover { @apply border-periwinkle-300; transform: translate3d(0, -1px, 0); }
+
+  /* ---------- Typography ---------- */
+  .page-title { @apply text-[2.25rem] font-medium leading-tight sm:text-4xl; }
+  .page-sub { @apply mt-1.5 max-w-2xl text-sm leading-relaxed text-ink/60; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-wider text-ink/45; }
   .muted { @apply text-sm text-ink/60; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .nav-link { @apply inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-ink/70; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+  @media (hover: hover) { .nav-link:hover { @apply bg-periwinkle-100 text-ink; } }
+  .nav-link[aria-current="page"] { @apply bg-periwinkle-200 text-royal-dark; }
+  .lift { transition: transform 160ms var(--ease), border-color 160ms var(--ease); }
+  @media (hover: hover) { .lift:hover { transform: translate3d(0, -2px, 0); @apply border-periwinkle-300; } }
+  .score-ring { --v: 0; position: relative; display: grid; flex-shrink: 0; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background: conic-gradient(#2142e0 calc(var(--v) * 1%), #e3e6fc 0); }
+  .score-ring::before { content: ""; position: absolute; inset: 4px; border-radius: inherit; background: #fff; }
+  .score-ring > span { position: relative; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .anim-fade { animation: fade-in 160ms ease-out both; }
+  .anim-pop { animation: pop-in 180ms var(--ease-out) both; }
+  .anim-drawer { animation: slide-in-right 220ms var(--ease-out) both; }
+  .anim-rise { animation: rise 240ms var(--ease-out) both; }
+  .anim-sheet { animation: sheet-up 220ms var(--ease-out) both; }
+  .shadow-pop { box-shadow: 0 16px 48px -16px rgba(23, 24, 59, 0.28); }
+
+  /* ---------- Buttons ---------- */
+  .btn { @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal disabled:cursor-not-allowed disabled:opacity-50;
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out); }
+  .btn:not(:disabled):active { transform: scale(0.97); }
+  .btn-primary { @apply btn bg-royal text-white hover:bg-royal-dark; }
+  .btn-ghost { @apply btn border border-periwinkle-300 bg-white text-ink hover:border-royal/40 hover:bg-periwinkle-50; }
+  .btn-sm { @apply px-3.5 py-1.5 text-xs; }
+
+  /* ---------- Tabs / nav links ---------- */
+  .tab { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-3.5 py-1.5 text-sm font-medium text-ink/70 hover:bg-white hover:text-ink;
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease; }
+  .tab[aria-selected="true"], .tab[aria-current="page"] { @apply border-periwinkle-300 bg-white text-royal-dark; }
+  .tab-count { @apply rounded-full bg-periwinkle-100 px-1.5 text-[11px] font-semibold tabular-nums text-royal-dark; }
+
+  /* ---------- Forms ---------- */
+  .input { @apply w-full rounded-xl border border-periwinkle-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 hover:border-periwinkle-400 focus:border-royal focus:outline-none focus:ring-2 focus:ring-royal/20 disabled:cursor-not-allowed disabled:bg-periwinkle-50 disabled:text-ink/60;
+    transition: border-color var(--dur-fast) ease; }
+  .label { @apply mb-1.5 block text-sm font-medium; }
+
+  /* ---------- Badges ---------- */
+  .chip { @apply inline-flex items-center rounded-full bg-periwinkle-100 px-2.5 py-1 text-xs font-medium leading-none text-royal-dark; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium leading-none; }
+  .score { @apply inline-flex min-w-[2.25rem] items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums leading-none; }
+  .score-high { @apply bg-emerald-100 text-emerald-800; }
+  .score-mid { @apply bg-periwinkle-200 text-royal-dark; }
+  .score-low { @apply bg-periwinkle-100 text-ink/60; }
+
+  /* ---------- Notices & empty states ---------- */
+  .notice { @apply rounded-xl border px-4 py-3 text-sm; }
+  .empty { @apply flex flex-col items-center justify-center rounded-2xl border border-dashed border-periwinkle-300 bg-white/60 px-6 py-10 text-center text-sm text-ink/60; }
+  .empty-sm { @apply rounded-xl border border-dashed border-periwinkle-300 p-4 text-center text-xs text-ink/40; }
+
+  /* ---------- Data table ---------- */
+  .table-th { @apply p-3 text-[11px] font-semibold uppercase tracking-wider text-ink/50; }
+  .row-hover { transition: background-color 140ms var(--ease); }
+  .row-hover:hover { @apply bg-periwinkle-50; }
+
+  /* ---------- Fact card (profile) ---------- */
+  .fact { @apply rounded-xl border border-periwinkle-200 bg-white p-3 focus-within:border-royal/50;
+    transition: border-color var(--dur-fast) ease; }
+  .fact:hover { @apply border-periwinkle-300; }
+
+  /* ---------- Switch (transform only) ---------- */
+  .switch { @apply relative h-7 w-12 shrink-0 rounded-full bg-periwinkle-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal disabled:opacity-50;
+    transition: background-color var(--dur-base) ease; }
+  .switch[aria-checked="true"] { @apply bg-royal; }
+  .switch-thumb { @apply absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-sm;
+    transition: transform var(--dur-base) var(--ease-out); }
+  .switch[aria-checked="true"] .switch-thumb { transform: translate3d(1.25rem, 0, 0); }
+
+  /* ---------- Progress (scaleX, not width) ---------- */
+  .progress-bar { @apply h-full w-full origin-left rounded-full bg-royal; transition: transform 500ms var(--ease-out); }
+  .progress-bar[data-done="true"] { @apply bg-emerald-500; }
+
+  .step-num { @apply inline-grid h-7 w-7 shrink-0 place-items-center rounded-full bg-periwinkle-200 font-sans text-sm font-semibold text-royal-dark; }
+
+  /* ---------- Drop zone ---------- */
+  .dropzone { @apply flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-periwinkle-300 bg-periwinkle-50 px-4 py-8 text-center hover:border-royal/60 focus-within:border-royal;
+    transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
+  .dropzone[data-over="true"] { @apply border-royal bg-periwinkle-100; }
+
+  /* ---------- Skeleton (opacity pulse only) ---------- */
+  .skeleton { @apply rounded-lg bg-periwinkle-200; animation: kin-pulse 1.4s ease-in-out infinite; }
+  .spinner { @apply inline-block h-4 w-4 rounded-full border-2 border-royal/25 border-t-royal; animation: kin-spin 0.7s linear infinite; }
+
+  /* ---------- Overlays (opacity / transform enter only) ---------- */
+  .overlay { background-color: rgba(23, 24, 59, 0.3); animation: kin-fade var(--dur-base) ease-out both; }
+  .drawer { animation: kin-slide-in 260ms var(--ease-out) both; }
+  .modal { animation: kin-pop var(--dur-base) var(--ease-out) both; }
+  .toast-in { animation: kin-rise var(--dur-base) var(--ease-out) both; }
 }
 
 .backdrop {
@@ -28,5 +138,33 @@
     #ebedfe;
 }
 
+/* page content fades in once on route change (opacity only, no layout impact) */
+.page-enter { animation: kin-fade 220ms ease-out both; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-right { from { transform: translate3d(100%, 0, 0); } to { transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { opacity: 0; transform: translate3d(0, 16px, 0); } to { opacity: 1; transform: none; } }
+
 /* walkthrough highlight */
 .tour-highlight { outline: 3px solid #2142e0; outline-offset: 4px; border-radius: 12px; position: relative; z-index: 41; background-color: #fff; }
+
+@keyframes kin-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kin-slide-in { from { opacity: 0.6; transform: translate3d(2rem, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes kin-pop { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes kin-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes kin-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes kin-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn:not(:disabled):active, .card-interactive:hover { transform: none; }
+  .skeleton { animation: none; }
+}

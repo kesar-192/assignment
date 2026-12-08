@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="backdrop min-h-screen">
       <AppNav name={user.name ?? user.email} />
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+      <main className="page-enter mx-auto max-w-6xl px-6 py-8">{children}</main>
     </div>
   );
 }

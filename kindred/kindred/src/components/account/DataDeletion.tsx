@@ -63,8 +63,8 @@ export default function DataDeletion({ acct }: SectionProps) {
       </Card>
 
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={() => setOpen(false)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="del-title" className="card w-full max-w-md space-y-4 p-6" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <div className="anim-fade fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={() => setOpen(false)}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="del-title" className="card anim-pop w-full max-w-md space-y-4 p-6 shadow-pop" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
             <h3 id="del-title" className="text-2xl">Delete your account?</h3>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink/80">
               <li>You're signed out and the account is deactivated now.</li>

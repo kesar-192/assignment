@@ -37,8 +37,8 @@ export default function Tour({ id, intro, steps }: { id: string; intro: { title:
       <button className="btn-ghost btn-sm" onClick={() => { setI(0); setMode("tour"); }}>Start walkthrough</button>
 
       {mode === "intro" && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} className="card w-full max-w-md space-y-4 p-7">
+        <div className="anim-fade fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} className="card anim-pop w-full max-w-md space-y-4 p-7 shadow-pop">
             <h2 id={`${id}-t`} className="text-3xl">{intro.title}</h2>
             <p className="text-ink/75">{intro.body}</p>
             <div className="flex flex-wrap justify-end gap-2">
@@ -51,7 +51,7 @@ export default function Tour({ id, intro, steps }: { id: string; intro: { title:
 
       {mode === "tour" && s && (
         <div role="dialog" aria-label="Walkthrough" className="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-6 sm:w-96">
-          <div className="card space-y-3 border-royal p-5 shadow-2xl">
+          <div className="card anim-sheet space-y-3 border-royal p-5 shadow-pop">
             <p className="text-xs font-medium text-royal">Step {i + 1} of {steps.length}</p>
             <h3 className="text-2xl">{s.title}</h3>
             <p className="text-sm text-ink/80">{s.body}</p>

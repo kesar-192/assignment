@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Tour from "@/components/Tour";
 import CostCalculator from "@/components/CostCalculator";
+import ScoreBadge from "@/components/ScoreBadge";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { explainStartup } from "@/lib/startupScore";
 
 interface Cand { email: string; status: string; reason: string }
@@ -57,13 +60,10 @@ export default function Startups() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h1 className="text-4xl font-medium">Startups</h1>
-          <p className="muted mt-1 max-w-2xl">A curated pool of Indian startups and their founders, scored for how good a place they are to work. <Link href="/people" className="text-royal">See your ranked people</Link></p></div>
-        <div className="flex gap-2"><Tour id="startups" intro={TOUR.intro} steps={TOUR.steps} /><button className="btn-primary btn-sm" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add startup"}</button></div>
-      </div>
+      <PageHeader eyebrow="Pool" title="Startups" description={<>A curated pool of Indian startups and their founders, scored for how good a place they are to work. <Link href="/people" className="text-royal">See your ranked people</Link></>}
+        actions={<><Tour id="startups" intro={TOUR.intro} steps={TOUR.steps} /><button className="btn-primary btn-sm" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add startup"}</button></>} />
 
-      <details data-tour="cost" className="card mt-5 p-5"><summary className="cursor-pointer font-serif text-xl">Cost per 1,000 founders</summary><div className="mt-4"><CostCalculator /></div></details>
+      <details data-tour="cost" className="card mt-1 p-5"><summary className="cursor-pointer font-serif text-xl focus-visible:outline-royal">Cost per 1,000 founders</summary><div className="mt-4"><CostCalculator /></div></details>
 
       {adding && (
         <form onSubmit={addStartup} className="card mt-5 space-y-4 p-6">
@@ -85,7 +85,7 @@ export default function Startups() {
           <div><label className="label" htmlFor="a-fo">Founders, one per line: Name | Title | Education | Past companies</label>
             <textarea id="a-fo" rows={3} required className="input font-mono text-xs" placeholder={"Asha Rao | Co-founder | IIT Madras | Zoho; Flipkart\nRavi Iyer | CTO"} value={form.founders} onChange={(e) => setForm({ ...form, founders: e.target.value })} />
             <p className="muted mt-1">Separate several schools or companies with “;”. Only add what is publicly known.</p></div>
-          {formErr && <p role="alert" className="text-sm text-red-600">{formErr}</p>}
+          {formErr && <p role="alert" className="notice border-red-200 bg-red-50 text-red-800">{formErr}</p>}
           <button className="btn-primary">Save startup</button>
         </form>
       )}
@@ -100,16 +100,16 @@ export default function Startups() {
         <button className="btn-ghost btn-sm mb-1" onClick={() => setF({ q: "", sector: "", stage: "", city: "", minFit: 0, eng: false })}>Clear</button>
       </div>
       <p className="muted mt-3">{shown.length} startups · {founderCount} founders</p>
-      {note && <p role="status" className="mt-2 text-sm text-royal-dark">{note}</p>}
+      {note && <p role="status" className="notice mt-3 border-periwinkle-300 bg-white text-royal-dark">{note}</p>}
 
       <div className="mt-4 space-y-4">
         {shown.map((s, si) => (
-          <article key={s.id} className="card p-5">
+          <article key={s.id} className="card lift cv-auto p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-2xl"><a href={s.website} target="_blank" rel="noreferrer" className="hover:text-royal">{s.name}</a>{s.mine && <span className="chip ml-3 align-middle">Added by you</span>}</h2>
-              <span data-tour={si === 0 ? "fit" : undefined} className="chip" title="Fit score out of 100">Fit {s.score}</span>
+              <h2 className="text-2xl"><a href={s.website} target="_blank" rel="noreferrer" className="rounded hover:text-royal">{s.name}</a>{s.mine && <span className="chip ml-3 align-middle">Added by you</span>}</h2>
+              <span data-tour={si === 0 ? "fit" : undefined}><ScoreBadge value={s.score} label="Fit" /></span>
             </div>
-            <p className="mt-1 text-ink/70">{s.oneLiner}</p>
+            <p className="mt-1.5 text-ink/75">{s.oneLiner}</p>
             <p className="muted mt-1">{s.sector} · {s.stage} · {s.hq} · est. {s.founded}</p>
             {s.whyFit && <p className="mt-2 text-sm"><span className="font-medium">Why it's a fit: </span>{s.whyFit}</p>}
             <div className="mt-2 flex flex-wrap gap-1.5">{s.tags.map((t) => <span key={t} className="chip">{t}</span>)}</div>
@@ -127,7 +127,7 @@ export default function Startups() {
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="min-w-[10rem] font-medium">{fo.personId ? <Link href={`/people?open=${fo.personId}`} className="hover:text-royal">{fo.name}</Link> : fo.name}{fo.met && <span className="chip ml-2">Already met</span>}<span className="muted block font-normal">{fo.title}{fo.education.length ? ` · ${fo.education.join(", ")}` : ""}</span></span>
                       <span className="min-w-[14rem] flex-1 text-ink/70">{fo.email ?? "No email checked yet"}</span>
-                      <span data-tour={si === 0 && fi === 0 ? "email" : undefined} className={`rounded-full px-2.5 py-1 text-xs font-medium ${TONE[fo.emailStatus]}`}>{fo.emailStatus[0] + fo.emailStatus.slice(1).toLowerCase()}</span>
+                      <span data-tour={si === 0 && fi === 0 ? "email" : undefined} className={`badge ${TONE[fo.emailStatus]}`}>{fo.emailStatus[0] + fo.emailStatus.slice(1).toLowerCase()}</span>
                       <button className="btn-ghost btn-sm" disabled={busy === fo.id} onClick={() => find(fo.id)}>{busy === fo.id ? "Checking…" : fo.email ? "Re-check" : "Find email"}</button>
                     </div>
                     {cands.length > 0 && (
@@ -140,10 +140,10 @@ export default function Startups() {
                 );
               })}
             </ul>
-            {s.mine && <div className="mt-3 flex gap-3 border-t border-periwinkle-100 pt-3"><button className="text-sm text-red-600 hover:underline" onClick={async () => { if (confirm(`Delete ${s.name} and its founders?`)) { await fetch(`/api/startups/${s.id}`, { method: "DELETE" }); load(); } }}>Delete startup</button></div>}
+            {s.mine && <div className="mt-3 flex gap-3 border-t border-periwinkle-100 pt-3"><button className="rounded text-sm text-red-600 hover:underline" onClick={async () => { if (confirm(`Delete ${s.name} and its founders?`)) { await fetch(`/api/startups/${s.id}`, { method: "DELETE" }); load(); } }}>Delete startup</button></div>}
           </article>
         ))}
-        {!shown.length && <p className="card p-8 text-center text-ink/60">No startups match these filters.</p>}
+        {!shown.length && <div className="card"><EmptyState title="No startups match these filters" body="Try lowering the minimum Fit or clearing a filter." /></div>}
       </div>
     </div>
   );
